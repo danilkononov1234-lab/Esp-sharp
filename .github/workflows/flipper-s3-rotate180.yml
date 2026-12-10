@@ -40,7 +40,8 @@ jobs:
       - name: Build generic ESP32-S3
         shell: bash
         run: |
-          source /opt/esp/idf/export.sh
+          export ESP_IDF_EXPORT_SCRIPT=/opt/esp/idf/export.sh
+          test -f "$ESP_IDF_EXPORT_SCRIPT"
           rm -f sdkconfig build_s3/sdkconfig
           bash ./build.sh --board esp32s3 --build-only
       - name: Package binaries
