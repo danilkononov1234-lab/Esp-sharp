@@ -37,23 +37,24 @@ jobs:
           assert s.count(old) == 1, "Unexpected upstream display code"
           p.write_text(s.replace(old, new))
           PY
-      - name: Build generic ESP32-S3
+      - name: Build DIY ESP32-S3 N16R8
         shell: bash
         run: |
-          export ESP_IDF_EXPORT_SCRIPT=/opt/esp/idf/export.sh
-          test -f "$ESP_IDF_EXPORT_SCRIPT"
-          rm -f sdkconfig build_s3/sdkconfig
-          bash ./build.sh --board esp32s3 --build-only
+          source /opt/esp/idf/export.sh
+          rm -f sdkconfig build_diy/sdkconfig
+          idf.py -B build_diy -DFLIPPER_BOARD=DIY -DSDKCONFIG=build_diy/sdkconfig "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.esp32s3" set-target esp32s3
+          idf.py -B build_diy -DFLIPPER_BOARD=DIY -DSDKCONFIG=build_diy/sdkconfig "-DSDKCONFIG_DEFAULTS=sdkconfig.defaults;sdkconfig.defaults.esp32s3" build
       - name: Package binaries
         shell: bash
         run: |
           mkdir -p output/bootloader output/partition_table
-          cp build_s3/furi_esp32.bin output/
-          cp build_s3/bootloader/bootloader.bin output/bootloader/
-          cp build_s3/partition_table/partition-table.bin output/partition_table/
-          cp build_s3/flash_project_args output/flash_args.txt
+          cp build_diy/furi_esp32.bin output/
+          cp build_diy/bootloader/bootloader.bin output/bootloader/
+          cp build_diy/partition_table/partition-table.bin output/partition_table/
+          cp build_diy/flash_project_args output/flash_args.txt
+          if test -f build_diy/ota_data_initial.bin; then cp build_diy/ota_data_initial.bin output/; fi
       - uses: actions/upload-artifact@v4
         with:
-          name: flipper-esp32s3-rotated-180
+          name: flipper-esp32s3-DIY-rotated-180
           path: output/
           if-no-files-found: error
