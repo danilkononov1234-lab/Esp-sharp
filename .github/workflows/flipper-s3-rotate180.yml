@@ -1,0 +1,58 @@
+name: Flipper ESP32-S3 rotated display
+on:
+  push:
+    branches: [flipper-s3-rotate180]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    container: espressif/idf:v5.4.1
+    steps:
+      - name: Check out pinned upstream
+        uses: actions/checkout@v4
+        with:
+          repository: Sor3nt/Flipper-Zero-ESP32-Port
+          ref: 630f33874b5a115e41c5640fd3e742002ba1d241
+          submodules: recursive
+          persist-credentials: false
+      - name: Apply display rotation
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("components/furi_hal/furi_hal_display.c")
+          old = """    ESP_ERROR_CHECK(esp_lcd_panel_mirror(panel_handle, BOARD_LCD_MIRROR_X, BOARD_LCD_MIRROR_Y));
+              ESP_ERROR_CHECK(esp_lcd_panel_set_gap(panel_handle, BOARD_LCD_GAP_X, BOARD_LCD_GAP_Y));"""
+          new = """    ESP_ERROR_CHECK(esp_lcd_panel_mirror(panel_handle, !BOARD_LCD_MIRROR_X, !BOARD_LCD_MIRROR_Y));
+              const int gram_width = BOARD_LCD_SWAP_XY ? 320 : 240;
+              const int gram_height = BOARD_LCD_SWAP_XY ? 240 : 320;
+              ESP_ERROR_CHECK(esp_lcd_panel_set_gap(
+                  panel_handle,
+                  gram_width - LCD_H_RES - BOARD_LCD_GAP_X,
+                  gram_height - LCD_V_RES - BOARD_LCD_GAP_Y));"""
+          s = p.read_text()
+          assert s.count(old) == 1, "Unexpected upstream display code"
+          p.write_text(s.replace(old, new))
+          PY
+      - name: Build generic ESP32-S3
+        shell: bash
+        run: |
+          source /opt/esp/idf/export.sh
+          rm -f sdkconfig build_s3/sdkconfig
+          bash ./build.sh --board esp32s3 --build-only
+      - name: Package binaries
+        shell: bash
+        run: |
+          mkdir -p output/bootloader output/partition_table
+          cp build_s3/furi_esp32.bin output/
+          cp build_s3/bootloader/bootloader.bin output/bootloader/
+          cp build_s3/partition_table/partition-table.bin output/partition_table/
+          cp build_s3/flash_project_args output/flash_args.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flipper-esp32s3-rotated-180
+          path: output/
+          if-no-files-found: error
