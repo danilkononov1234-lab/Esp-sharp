@@ -1,0 +1,51 @@
+name: ESP-SHARP ESP32-C3 BIN
+on:
+  push:
+    branches: [esp-sharp-c3-bin]
+    paths:
+      - ESP_SHARP_IR_GPIO2_SOURCE_WITH_SD.zip
+      - .github/workflows/esp-sharp-c3-bin.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check source archive
+        id: source
+        shell: bash
+        run: |
+          if [ -f ESP_SHARP_IR_GPIO2_SOURCE_WITH_SD.zip ]; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+            unzip -q ESP_SHARP_IR_GPIO2_SOURCE_WITH_SD.zip -d source
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Upload ESP_SHARP_IR_GPIO2_SOURCE_WITH_SD.zip to this branch to start compilation."
+          fi
+      - uses: arduino/setup-arduino-cli@v2
+        if: steps.source.outputs.present == 'true'
+      - name: Install ESP32 core and libraries
+        if: steps.source.outputs.present == 'true'
+        run: |
+          URL=https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index --additional-urls "$URL"
+          arduino-cli core install esp32:esp32@3.3.2 --additional-urls "$URL"
+          arduino-cli lib update-index
+          arduino-cli lib install "Adafruit GFX Library" "Adafruit SSD1306" ArduinoJson NimBLE-Arduino IRremoteESP8266
+      - name: Compile ESP32-C3
+        if: steps.source.outputs.present == 'true'
+        run: |
+          mkdir -p BIN
+          arduino-cli compile --fqbn esp32:esp32:esp32c3:PartitionScheme=huge_app --output-dir BIN source/ESP_SHARP_IR_RELEASE/firmware/ESP_SHARP_3
+          test -s BIN/ESP_SHARP_3.ino.bin
+          ls -lh BIN/*.bin
+      - uses: actions/upload-artifact@v4
+        if: steps.source.outputs.present == 'true'
+        with:
+          name: ESP-SHARP-C3-BIN
+          path: |
+            BIN/*.bin
+            source/ESP_SHARP_IR_RELEASE/SD_CARD/
+          if-no-files-found: error
